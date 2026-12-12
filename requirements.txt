@@ -1,0 +1,6 @@
+motor>=3.6,<4
+websockets>=13,<16
+python-dotenv>=1.0,<2
+pymongo>=4.9,<5
+pytest>=8,<9
+pytest-asyncio>=0.24,<1

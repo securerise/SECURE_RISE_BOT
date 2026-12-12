@@ -1,0 +1,26 @@
+# Secrets
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Databases / data
+*.db
+*.sqlite3
+data/
+
+# Test / cache
+.pytest_cache/
+.pytest_cache
+.coverage
+htmlcov/
+
+# Logs
+*.log
+logs/

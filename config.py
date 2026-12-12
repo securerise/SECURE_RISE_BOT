@@ -1,0 +1,124 @@
+"""SECURE-RISE trading bot configuration.
+
+All secrets come from environment variables. Nothing sensitive is hardcoded.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from decimal import Decimal
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _require(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise RuntimeError(f"Missing required environment variable: {name}")
+    return value
+
+
+def _int(name: str, default: int) -> int:
+    raw = os.getenv(name, "").strip()
+    return int(raw) if raw else default
+
+
+def _float(name: str, default: float) -> float:
+    raw = os.getenv(name, "").strip()
+    return float(raw) if raw else default
+
+
+def _dec(name: str, default: str) -> Decimal:
+    raw = os.getenv(name, "").strip()
+    return Decimal(raw if raw else default)
+
+
+@dataclass(frozen=True)
+class Config:
+    mongodb_uri: str
+    mongodb_db: str
+    deriv_app_id: str
+    # Optional comma-separated fallback WS endpoints tried when the primary
+    # host rejects the connection (e.g. HTTP 520 region blocks).
+    deriv_ws_fallbacks: tuple[str, ...]
+
+    delay_seconds: int
+    bot_env: str
+    log_level: str
+    heartbeat_interval: int
+
+    # Contract simulation
+    contract_duration_sec: int
+    virtual_payout_rate: Decimal  # e.g. 0.95 -> payout = stake * 1.95 (VIRTUAL MODEL)
+    default_stake: Decimal
+    max_open_contracts: int
+
+    # Strategy
+    strategy_version: str
+    strategy_lookback_ticks: int
+
+    # Instruments currently allowed to collect/subscribe. Other eligible
+    # Volatility Indices stay in the catalogue marked pending/inactive.
+    trading_symbols: tuple[str, ...]
+
+    # Loops
+    collector_poll_sec: float
+    bot_loop_sec: float
+    candle_interval_sec: int
+    instrument_refresh_sec: int
+
+    # Single-instance leader lock
+    leader_lock_ttl_sec: int
+
+
+config = Config(
+    mongodb_uri=_require("MONGODB_URI"),
+    mongodb_db=os.getenv("MONGODB_DB", "secure-rise").strip() or "secure-rise",
+    deriv_app_id=_require("DERIV_APP_ID"),
+    deriv_ws_fallbacks=tuple(
+        e.strip()
+        for e in os.getenv(
+            "DERIV_WS_FALLBACKS",
+            "wss://api-core.deriv.com/options/v1/ws/public,"
+            "wss://api.derivws.com/trading/v1/options/ws/public",
+        ).split(",")
+        if e.strip()
+    ),
+
+    delay_seconds=_int("DELAY_SECONDS", 55),
+    bot_env=os.getenv("BOT_ENV", "demo").strip() or "demo",
+    log_level=os.getenv("LOG_LEVEL", "INFO").strip() or "INFO",
+    heartbeat_interval=_int("HEARTBEAT_INTERVAL", 15),
+
+    contract_duration_sec=_int("CONTRACT_DURATION_SEC", 60),
+    # VIRTUAL payout model only. This is NOT a Deriv quote.
+    # payout = stake * (1 + virtual_payout_rate). Default 0.95 -> 1.95x total.
+    virtual_payout_rate=_dec("VIRTUAL_PAYOUT_RATE", "0.95"),
+    default_stake=_dec("DEFAULT_STAKE", "1"),
+    max_open_contracts=_int("MAX_OPEN_CONTRACTS", 1),
+
+    strategy_version=os.getenv("STRATEGY_VERSION", "SR_DEMO_STRATEGY_V1").strip()
+    or "SR_DEMO_STRATEGY_V1",
+    strategy_lookback_ticks=_int("STRATEGY_LOOKBACK_TICKS", 3),
+    trading_symbols=tuple(
+        s.strip().upper()
+        for s in os.getenv("TRADING_SYMBOLS", "R_100").split(",")
+        if s.strip()
+    ),
+
+    collector_poll_sec=_float("COLLECTOR_POLL_SEC", 1.0),
+    bot_loop_sec=_float("BOT_LOOP_SEC", 2.0),
+    candle_interval_sec=_int("CANDLE_INTERVAL_SEC", 5),
+    instrument_refresh_sec=_int("INSTRUMENT_REFRESH_SEC", 3600),
+
+    leader_lock_ttl_sec=_int("LEADER_LOCK_TTL_SEC", 30),
+)
+
+DERIV_WS_ENDPOINT = f"wss://ws.derivws.com/websockets/v3?app_id={config.deriv_app_id}"
+
+_primary = os.getenv("DERIV_WS_URL", "").strip() or DERIV_WS_ENDPOINT
+
+# Ordered list of endpoints to try: primary first, then fallbacks.
+DERIV_WS_ENDPOINTS = (_primary, *config.deriv_ws_fallbacks)

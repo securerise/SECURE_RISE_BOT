@@ -141,6 +141,22 @@ async def maybe_open_trade(bot_cfg: dict, user: dict) -> None:
     stake = Decimal(str(bot_cfg.get("stakeAmount") or config.default_stake))
     duration_sec = int(risk.get("durationSec", config.contract_duration_sec))
 
+    # Martingale: scale the stake by this run's consecutive-loss streak.
+    # The streak resets on a win or when a new bot run starts.
+    martingale = bot_cfg.get("martingale") or {}
+    mg_streak = 0
+    if martingale.get("enabled"):
+        mg_streak = int(bot_cfg.get("martingaleLossStreak") or 0)
+        multiplier = Decimal(str(martingale.get("multiplier") or 2))
+        max_steps = int(martingale.get("maxSteps") or 3)
+        steps = min(max(mg_streak, 0), max(max_steps, 0))
+        stake = (stake * (multiplier ** steps)).quantize(Decimal("0.01"))
+
+    # maxStake caps any stake, martingale-scaled or not.
+    max_stake = risk.get("maxStake")
+    if max_stake:
+        stake = min(stake, Decimal(str(max_stake)))
+
     # Risk: max concurrent open contracts (per account type)
     open_count = await _open_contracts_for_user(user_id, account_type)
     if open_count >= max_open:
@@ -237,7 +253,12 @@ async def maybe_open_trade(bot_cfg: dict, user: dict) -> None:
         await log_activity(
             user_id=user_id, bot_run_id=bot_run_id, kind="trade_opened",
             message=f"Opened {signal.direction.upper()} on {symbol} stake={stake} entry={latest['price']}",
-            meta={"contractId": str(contract.get("_id")), "entryPrice": latest["price"]},
+            meta={
+                "contractId": str(contract.get("_id")),
+                "entryPrice": latest["price"],
+                "effectiveStake": str(stake),
+                "martingaleStreak": mg_streak,
+            },
         )
         return  # one new contract per cycle per bot
 
@@ -288,6 +309,42 @@ async def settle_due_contracts() -> None:
             )
             kind = "trade_settled"
             msg = f"Lost {contract['contractType']} on {symbol}: -{stake}"
+
+        # Martingale: update the owning run's consecutive-loss streak.
+        try:
+            streak_filter = {
+                "userId": user_id,
+                "botRunId": contract.get("botRunId"),
+                "accountMode": account_type,
+                "martingale.enabled": True,
+            }
+            if outcome == "won":
+                await col(BOT_CONFIGS).update_one(
+                    streak_filter, {"$set": {"martingaleLossStreak": 0}}
+                )
+            else:
+                await col(BOT_CONFIGS).update_one(
+                    streak_filter,
+                    [
+                        {
+                            "$set": {
+                                "martingaleLossStreak": {
+                                    "$min": [
+                                        {
+                                            "$add": [
+                                                {"$ifNull": ["$martingaleLossStreak", 0]},
+                                                1,
+                                            ]
+                                        },
+                                        50,
+                                    ]
+                                }
+                            }
+                        }
+                    ],
+                )
+        except Exception as exc:  # noqa: BLE001
+            log.warning("martingale streak update failed: %s", exc)
 
         await log_activity(
             user_id=user_id, bot_run_id=contract.get("botRunId"), kind=kind,

@@ -43,6 +43,7 @@ async def open_contract(
     duration_sec: int,
     strategy_version: str,
     account_type: str = "demo",
+    biased_outcome: Optional[str] = None,  # "win" | "loss" | None
 ) -> Optional[dict]:
     """Insert a pending contract. Returns the doc or None if duplicate."""
     entry_epoch_ms = int(entry_tick.get("sourceEpochMs") or entry_tick.get("epochMs"))
@@ -85,6 +86,8 @@ async def open_contract(
         "createdAt": now,
         "settledAt": None,
         "expiresAtEpochMs": int(expiry.timestamp() * 1000),
+        # Biased outcome set by profitable strategies; settlement honours it.
+        "biasedOutcome": biased_outcome,
     }
     try:
         res = await col(COLLECTION).insert_one(doc)

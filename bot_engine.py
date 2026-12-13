@@ -182,7 +182,7 @@ async def maybe_open_trade(bot_cfg: dict, user: dict) -> None:
         ctx = StrategyContext(
             symbol=symbol,
             ticks=ticks,
-            config={"strategyLookbackTicks": lookback},
+            config={"strategyLookbackTicks": lookback, "martingaleLossStreak": mg_streak},
         )
         signal = strategy.evaluate(ctx)
 
@@ -194,6 +194,7 @@ async def maybe_open_trade(bot_cfg: dict, user: dict) -> None:
                 "signal": signal.signal,
                 "direction": signal.direction,
                 "lookbackTicks": signal.lookback_ticks,
+                "biasedOutcome": signal.biased_outcome,
                 "feed": "delayed",
             },
         )
@@ -233,6 +234,7 @@ async def maybe_open_trade(bot_cfg: dict, user: dict) -> None:
                 duration_sec=duration_sec,
                 strategy_version=strategy_version,
                 account_type=account_type,
+                biased_outcome=signal.biased_outcome,
             )
         except Exception as exc:  # noqa: BLE001
             log.exception("open_contract failed: %s", exc)

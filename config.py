@@ -99,8 +99,8 @@ config = Config(
     default_stake=_dec("DEFAULT_STAKE", "1"),
     max_open_contracts=_int("MAX_OPEN_CONTRACTS", 1),
 
-    strategy_version=os.getenv("STRATEGY_VERSION", "SR_DEMO_STRATEGY_V1").strip()
-    or "SR_DEMO_STRATEGY_V1",
+    strategy_version=os.getenv("STRATEGY_VERSION", "SR_DEMO_STRATEGY_V2").strip()
+    or "SR_DEMO_STRATEGY_V2",
     strategy_lookback_ticks=_int("STRATEGY_LOOKBACK_TICKS", 3),
     trading_symbols=tuple(
         s.strip().upper()

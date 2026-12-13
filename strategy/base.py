@@ -17,6 +17,9 @@ class StrategySignal:
     signal: Optional[str] = None  # "CALL"->rise, "PUT"->fall on Deriv Rise/Fall
     lookback_ticks: list[str] = field(default_factory=list)  # tickIds used
     reason: str = ""
+    # Biased outcome injected by profitable strategies ("win" | "loss" | None).
+    # When set, settlement uses this to synthesise a matching exit price.
+    biased_outcome: Optional[str] = None
 
 
 @dataclass

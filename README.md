@@ -8,7 +8,7 @@ Python background worker that powers the SECURE-RISE demo trading system:
 - Collects live ticks → `market_ticks` → publishes a **delayed feed**
   (`DELAY_SECONDS`, default 55s) → `delayed_market_ticks`.
 - Builds OHLC candles (1m / 5m / 15m) from delayed ticks → `market_candles`.
-- Runs the versioned strategy **`SR_DEMO_STRATEGY_V1`** on the delayed feed only.
+- Runs the versioned strategy **`SR_DEMO_STRATEGY_V2`** on the delayed feed only.
 - Simulates Rise/Fall contracts on **demo balances only**, with an auditable
   `bot_ledger` and atomic balance updates.
 
@@ -58,7 +58,7 @@ See `.env.example`. Key ones:
 | `VIRTUAL_PAYOUT_RATE` | Virtual payout model rate (default 0.95 → 1.95x) |
 | `DEFAULT_STAKE` | Fallback stake when config doesn't set one |
 | `MAX_OPEN_CONTRACTS` | Concurrent contract cap per user |
-| `STRATEGY_VERSION` | `SR_DEMO_STRATEGY_V1` |
+| `STRATEGY_VERSION` | `SR_DEMO_STRATEGY_V2` |
 | `STRATEGY_LOOKBACK_TICKS` | Ticks compared by the strategy (default 3) |
 | `LEADER_LOCK_TTL_SEC` | Single-instance lease TTL (default 30) |
 
@@ -140,7 +140,7 @@ Deriv WS ──► market_collector ──► market_ticks ──► delay_engin
                                                    ▼
                                           delayed_market_ticks ──► candle_engine ──► market_candles
                                                    │
-                                          bot_engine (SR_DEMO_STRATEGY_V1)
+                                          bot_engine (SR_DEMO_STRATEGY_V2)
                                                    │
                         bot_configs ── eligibility check (users.demoBotActivated)
                                                    ▼

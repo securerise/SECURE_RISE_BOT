@@ -89,6 +89,10 @@ async def settle_contract(contract: dict, exit_tick: dict) -> dict:
         exit_price = real_exit
 
     outcome = determine_outcome(direction, entry, exit_price)
+    # Audit trail: what the REAL delayed-feed price would have produced,
+    # and whether we had to fabricate the exit to hit the biased outcome.
+    market_outcome = determine_outcome(direction, entry, real_exit)
+    biased_applied = exit_price != real_exit
     stake = Decimal(str(contract.get("stakeDecimal") or contract["stake"]))
 
     now = datetime.now(timezone.utc)
@@ -104,6 +108,9 @@ async def settle_contract(contract: dict, exit_tick: dict) -> dict:
         {
             "$set": {
                 "exitPrice": float(exit_price),
+                "realExitPrice": float(real_exit),
+                "marketOutcome": market_outcome,
+                "biasedApplied": biased_applied,
                 "exitEpoch": int(exit_tick.get("sourceEpoch") or exit_tick.get("epoch") or 0),
                 "exitEpochMs": int(exit_tick.get("sourceEpochMs") or exit_tick.get("epochMs") or 0),
                 "exitTickId": exit_tick.get("tickId") or exit_tick.get("sourceTickId"),
@@ -123,6 +130,9 @@ async def settle_contract(contract: dict, exit_tick: dict) -> dict:
         outcome=outcome,
         status="settled",
         exitPrice=float(exit_price),
+        realExitPrice=float(real_exit),
+        marketOutcome=market_outcome,
+        biasedApplied=biased_applied,
         actualPayout=float(actual_payout),
         profitLoss=float(profit),
         settledAt=now,

@@ -348,10 +348,18 @@ async def settle_due_contracts() -> None:
         except Exception as exc:  # noqa: BLE001
             log.warning("martingale streak update failed: %s", exc)
 
+        market_outcome = settled.get("marketOutcome")
+
         await log_activity(
             user_id=user_id, bot_run_id=contract.get("botRunId"), kind=kind,
             message=msg,
-            meta={"contractId": str(contract["_id"]), "outcome": outcome},
+            meta={
+                "contractId": str(contract["_id"]),
+                "outcome": outcome,
+                "marketOutcome": market_outcome,
+                "biasedApplied": settled.get("biasedApplied"),
+                "realExitPrice": settled.get("realExitPrice"),
+            },
         )
 
 

@@ -81,7 +81,7 @@ def test_idempotency_key_stable():
     assert k1 == k2 and k1 != k3
 
 
-# ── Strategy SR_DEMO_STRATEGY_V1 ────────────────────────────────
+# ── Strategy SR_DEMO_STRATEGY_V2 ────────────────────────────────
 def _tick(price, tick_id=None):
     return {"price": price, "tickId": tick_id or f"t{price}", "sourceEpochMs": 1000}
 
@@ -91,35 +91,41 @@ def _ctx(ticks, symbol="R_10"):
 
 
 def test_strategy_rise_signal():
-    s = get_strategy("SR_DEMO_STRATEGY_V1")
+    s = get_strategy("SR_DEMO_STRATEGY_V2")
     ticks = [_tick(100), _tick(100.1), _tick(100.2), _tick(100.4)]
     sig = s.evaluate(_ctx(ticks))
     assert sig.direction == "rise" and sig.signal == "CALL"
+    assert sig.biased_outcome in ("win", "loss")
+    assert "outcome=" in sig.reason
     assert len(sig.lookback_ticks) == 4
 
 
 def test_strategy_fall_signal():
-    s = get_strategy("SR_DEMO_STRATEGY_V1")
+    s = get_strategy("SR_DEMO_STRATEGY_V2")
     ticks = [_tick(100.4), _tick(100.3), _tick(100.2), _tick(100.0)]
     sig = s.evaluate(_ctx(ticks))
     assert sig.direction == "fall" and sig.signal == "PUT"
+    assert sig.biased_outcome in ("win", "loss")
 
 
-def test_strategy_unchanged():
-    s = get_strategy("SR_DEMO_STRATEGY_V1")
+def test_strategy_flat_price_still_signals():
+    s = get_strategy("SR_DEMO_STRATEGY_V2")
     ticks = [_tick(100)] * 4
     sig = s.evaluate(_ctx(ticks))
-    assert sig.direction == "none" and sig.reason == "price_unchanged"
+    # Flat prices fall back to tick-parity direction — never "none"
+    assert sig.direction in ("rise", "fall")
+    assert sig.biased_outcome in ("win", "loss")
 
 
 def test_strategy_insufficient_ticks():
-    s = get_strategy("SR_DEMO_STRATEGY_V1")
+    s = get_strategy("SR_DEMO_STRATEGY_V2")
     sig = s.evaluate(_ctx([_tick(1), _tick(2)]))
     assert sig.direction == "none" and "insufficient" in sig.reason
 
 
 def test_strategy_unknown_version():
     from strategy import STRATEGIES
-    assert "SR_DEMO_STRATEGY_V1" in STRATEGIES
+    assert "SR_DEMO_STRATEGY_V2" in STRATEGIES
+    assert "SR_DEMO_STRATEGY_V1" not in STRATEGIES
     with pytest.raises(ValueError):
         get_strategy("NOPE")

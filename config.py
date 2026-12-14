@@ -87,6 +87,11 @@ class Config:
     report_loop_sec: float
     report_processing_lease_sec: int
 
+    # Scheduled Telegram channel messages (greetings, tips, analytics, ...)
+    tg_scheduler_enabled: bool
+    tg_scheduler_loop_sec: float
+    tg_messages_base_url: str
+
 
 config = Config(
     mongodb_uri=_require("MONGODB_URI"),
@@ -142,6 +147,14 @@ config = Config(
     telegram_reports_publish_enabled=_bool("TELEGRAM_REPORTS_PUBLISH_ENABLED", False),
     report_loop_sec=_float("REPORT_LOOP_SEC", 5.0),
     report_processing_lease_sec=_int("REPORT_PROCESSING_LEASE_SEC", 120),
+
+    tg_scheduler_enabled=_bool("TG_SCHEDULER_ENABLED", True),
+    tg_scheduler_loop_sec=_float("TG_SCHEDULER_LOOP_SEC", 20.0),
+    tg_messages_base_url=(
+        os.getenv("TG_MESSAGES_BASE_URL", "").strip()
+        or os.getenv("NEXT_PUBLIC_APP_URL", "").strip()
+        or "https://securerise.vercel.app"
+    ).rstrip("/"),
 )
 
 DERIV_WS_ENDPOINT = f"wss://ws.derivws.com/websockets/v3?app_id={config.deriv_app_id}"

@@ -93,6 +93,21 @@ async def ensure_indexes() -> None:
 
     await db["telegram_report_settings"].create_index("key", unique=True)
 
+    # Scheduled Telegram channel messages
+    tm = db["tg_message_types"]
+    await tm.create_index("key", unique=True)
+    await tm.create_index([("enabled", 1), ("schedule.kind", 1)])
+
+    tq = db["tg_message_queue"]
+    await tq.create_index([("status", 1), ("availableAt", 1)])
+    await tq.create_index("createdAt", expireAfterSeconds=60 * 60 * 24 * 7)
+
+    tl = db["tg_message_log"]
+    await tl.create_index([("typeKey", 1), ("sentAt", -1)])
+    await tl.create_index("sentAt", expireAfterSeconds=60 * 60 * 24 * 180)
+
+    await db["tg_scheduler_settings"].create_index("key", unique=True)
+
     # GridFS bucket collections for report images (bucket: telegram_report_images)
     await db["telegram_report_images.files"].create_index("metadata.reportKey")
     await db["telegram_report_images.files"].create_index("metadata.imageHash")

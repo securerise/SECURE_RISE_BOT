@@ -483,7 +483,7 @@ async def _publish_report(report: dict) -> None:
 
         image_bytes = await load_report_image(file_id)
         chat_id = report.get("telegramChatId") or config.telegram_channel_id
-        result = await send_photo(chat_id, image_bytes, caption)
+        result = await asyncio.to_thread(send_photo, chat_id, image_bytes, caption)
         message_id = result.get("message_id")
         chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
         now = _now()

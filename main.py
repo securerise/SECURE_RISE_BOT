@@ -19,6 +19,7 @@ from delay_engine import delay_engine_loop
 from status import set_status, status_heartbeat
 from bot_engine import bot_engine_loop
 from report_engine import report_worker_loop
+from message_scheduler import scheduler_worker_loop
 
 log = get_logger("main")
 
@@ -39,6 +40,7 @@ async def main() -> None:
         asyncio.create_task(status_heartbeat(lambda: client.is_connected), name="heartbeat"),
         asyncio.create_task(bot_engine_loop(), name="bot_engine"),
         asyncio.create_task(report_worker_loop(), name="report_worker"),
+        asyncio.create_task(scheduler_worker_loop(), name="tg_scheduler"),
     ]
 
     # Initial instrument discovery once connected

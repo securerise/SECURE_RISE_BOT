@@ -18,7 +18,7 @@ AUTHORIZED_EMAIL = (
 REPORTS_COLLECTION = "telegram_reports"
 SETTINGS_COLLECTION = "telegram_report_settings"
 GRIDFS_BUCKET = "telegram_report_images"
-DEFAULT_WEBSITE = "https://securerise.vervel.app"
+DEFAULT_WEBSITE = "https://securerise.vercel.app"
 
 DASH = "—"
 
@@ -337,7 +337,7 @@ def build_launch_caption(payload: dict) -> str:
     site = _website(payload)
     return "\n".join(
         [
-            "SECURE RISE — TRADING SESSION STARTED",
+            "TRADING SESSION STARTED",
             "",
             "Our automated trading bot is live and trading.",
             "",
@@ -354,7 +354,7 @@ def build_completion_caption(payload: dict) -> str:
     site = _website(payload)
     return "\n".join(
         [
-            "SECURE RISE — TRADING SESSION COMPLETED",
+            "TRADING SESSION COMPLETED",
             "",
             "Session finished — we hope you made cool profits!",
             "",

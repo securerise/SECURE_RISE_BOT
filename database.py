@@ -84,4 +84,18 @@ async def ensure_indexes() -> None:
     await ba.create_index("botRunId")
     await ba.create_index("createdAt", expireAfterSeconds=60 * 60 * 24 * 180)
 
+    tr = db["telegram_reports"]
+    await tr.create_index("reportKey", unique=True)
+    await tr.create_index([("reportType", 1), ("userId", 1), ("createdAt", -1)])
+    await tr.create_index([("status", 1), ("createdAt", -1)])
+    await tr.create_index([("userId", 1), ("accountMode", 1), ("botRunId", 1)])
+    await tr.create_index("telegramMessageId", sparse=True)
+
+    await db["telegram_report_settings"].create_index("key", unique=True)
+
+    # GridFS bucket collections for report images (bucket: telegram_report_images)
+    await db["telegram_report_images.files"].create_index("metadata.reportKey")
+    await db["telegram_report_images.files"].create_index("metadata.imageHash")
+    await db["telegram_report_images.chunks"].create_index("files_id")
+
     log.info("MongoDB indexes ensured on db '%s'", config.mongodb_db)

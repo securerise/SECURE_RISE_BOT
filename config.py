@@ -35,6 +35,13 @@ def _dec(name: str, default: str) -> Decimal:
     return Decimal(raw if raw else default)
 
 
+def _bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name, "").strip().lower()
+    if not raw:
+        return default
+    return raw in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class Config:
     mongodb_uri: str
@@ -71,6 +78,14 @@ class Config:
 
     # Single-instance leader lock
     leader_lock_ttl_sec: int
+
+    # Telegram trading reports
+    telegram_bot_token: str
+    telegram_channel_id: str
+    telegram_reports_enabled: bool
+    telegram_reports_publish_enabled: bool
+    report_loop_sec: float
+    report_processing_lease_sec: int
 
 
 config = Config(
@@ -114,6 +129,19 @@ config = Config(
     instrument_refresh_sec=_int("INSTRUMENT_REFRESH_SEC", 3600),
 
     leader_lock_ttl_sec=_int("LEADER_LOCK_TTL_SEC", 30),
+
+    telegram_bot_token=(
+        os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+        or os.getenv("TG_BOT_TOKEN", "").strip()
+    ),
+    telegram_channel_id=(
+        os.getenv("TELEGRAM_CHANNEL_ID", "").strip()
+        or os.getenv("CHANNEL_ID", "").strip()
+    ),
+    telegram_reports_enabled=_bool("TELEGRAM_REPORTS_ENABLED", True),
+    telegram_reports_publish_enabled=_bool("TELEGRAM_REPORTS_PUBLISH_ENABLED", False),
+    report_loop_sec=_float("REPORT_LOOP_SEC", 5.0),
+    report_processing_lease_sec=_int("REPORT_PROCESSING_LEASE_SEC", 120),
 )
 
 DERIV_WS_ENDPOINT = f"wss://ws.derivws.com/websockets/v3?app_id={config.deriv_app_id}"

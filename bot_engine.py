@@ -416,6 +416,16 @@ async def _check_staking_rules(cfg: dict, user: dict, account_type: str) -> bool
         cfg, f"{hit}. Bot stopped.", kind="staking_rule",
         meta={"sessionPnl": str(pnl), "takeProfit": tp, "stopLoss": sl},
     )
+    # Queue the Telegram completion report (authorized admin only; idempotent).
+    try:
+        from report_store import ensure_completion_report
+
+        reason = "take_profit" if "take profit" in hit.lower() else "stop_loss"
+        stopped_cfg = dict(cfg)
+        stopped_cfg["stoppedAt"] = datetime.now(timezone.utc)
+        await ensure_completion_report(user, stopped_cfg, reason)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("completion report enqueue failed: %s", exc)
     return True
 
 

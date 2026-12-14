@@ -261,6 +261,22 @@ def _render_card(
         _draw_weighted(image, (VALUE_X, y), _ellipsize(draw, value, font, RIGHT - VALUE_X), size, color, 0.25)
         y += 50
 
+    # Owner identity line (name • email) when the payload carries it.
+    user_info = payload.get("user") if isinstance(payload.get("user"), dict) else {}
+    owner = " • ".join(
+        part for part in (
+            str(user_info.get("name") or "").strip(),
+            str(user_info.get("email") or "").strip(),
+        ) if part
+    )
+    if owner:
+        font, _ = _fit_font(draw, owner, 20, RIGHT - LEFT, min_size=15)
+        _draw_text(
+            draw,
+            ((LEFT + RIGHT - _text_w(draw, owner, font)) // 2, 948),
+            owner, font, MUTED,
+        )
+
     website = _website_display(payload)
     font, _ = _fit_font(draw, website, 26, RIGHT - LEFT, min_size=20)
     _draw_text(draw, ((LEFT + RIGHT - _text_w(draw, website, font)) // 2, 975), website, font, WHITE)

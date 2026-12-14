@@ -7,7 +7,6 @@ MongoDB documents so it survives worker restarts.
 from __future__ import annotations
 
 import asyncio
-import re
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Optional
@@ -26,8 +25,6 @@ from report_content import (
     build_completion_caption,
     build_launch_caption,
     completion_report_key,
-    AUTHORIZED_EMAIL,
-    fmt_money,
     is_authorized_user,
     launch_report_key,
     session_duration_seconds,
@@ -285,6 +282,10 @@ async def _prepare_payload(report: dict, user: dict) -> tuple[dict, dict]:
     payload.setdefault("botRunId", report.get("botRunId"))
     payload.setdefault("website", "https://securerise.com")
     payload["generatedAt"] = _now().isoformat()
+    payload["user"] = {
+        "name": user.get("name") or user.get("username") or None,
+        "email": user.get("email"),
+    }
 
     top_level: dict[str, Any] = {}
     if report.get("demo"):
@@ -358,11 +359,16 @@ async def _generate_and_store(report: dict, user: dict) -> None:
         await delete_report_image(old_file_id)
 
     now = _now()
+    is_admin = is_authorized_user(user)
     # Auto-approve on generation. Already-delivered reports keep their status so
-    # a regeneration can never trigger a duplicate Telegram send.
+    # a regeneration can never trigger a duplicate Telegram send. Only the
+    # authorized admin's reports are eligible for channel publication — every
+    # other user's report is private and lands in their dashboard library.
     already_sent = bool(report.get("telegramMessageId")) or report.get("telegramDeliveryStatus") == "published"
     if already_sent:
         final_status = "published"
+    elif not is_admin:
+        final_status = "user_ready"
     elif config.telegram_reports_publish_enabled:
         final_status = PUBLICATION_STATUS
     else:
@@ -371,6 +377,7 @@ async def _generate_and_store(report: dict, user: dict) -> None:
         "$set": {
             "status": final_status,
             "approvalStatus": "approved",
+            "audience": "channel" if is_admin else "user",
             "payload": payload,
             "caption": caption,
             "image": {
@@ -425,8 +432,10 @@ async def process_generation_reports(limit: int = 10) -> int:
             continue
         try:
             user = await _load_user(claimed.get("userId"))
-            if not is_authorized_user(user):
-                raise PermissionError("Report user is not the authorized Secure Rise admin")
+            if not user:
+                raise PermissionError("Report user no longer exists")
+            if claimed.get("reportType") == "launch" and not is_authorized_user(user):
+                raise PermissionError("Launch reports are restricted to the authorized Secure Rise admin")
             await _generate_and_store(claimed, user)
             processed += 1
         except Exception as exc:  # noqa: BLE001
@@ -585,40 +594,54 @@ async def _completion_reason_for_run(user_id: str, bot_run_id: str) -> str:
     return "manual"
 
 
-async def ensure_reports_for_authorized_configs() -> int:
-    """Backstop: make sure launch/completion report jobs exist for the
-    authorized admin's bot_configs, even if the Next.js hook or the engine
-    hook missed an event (worker restart, transient DB error). Idempotent —
-    reportKey uniqueness prevents duplicates."""
+async def ensure_reports_for_bot_configs() -> int:
+    """Backstop: make sure report jobs exist for every user's bot_configs,
+    even if the Next.js hook or the engine hook missed an event (worker
+    restart, transient DB error). Launch reports are admin-only; completion
+    reports are created for every user. Idempotent — reportKey uniqueness
+    prevents duplicates."""
+    created = 0
     try:
-        user = await col("users").find_one({"email": {"$regex": f"^{re.escape(AUTHORIZED_EMAIL)}$", "$options": "i"}})
-    except Exception:
-        user = None
-    if not is_authorized_user(user):
+        configs = await col("bot_configs").find(
+            {"accountMode": {"$in": ["demo", "live"]}, "botRunId": {"$exists": True, "$ne": None}}
+        ).to_list(length=500)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Report backstop config scan failed: %s", exc)
+        return 0
+    if not configs:
         return 0
 
-    created = 0
-    configs = await col("bot_configs").find(
-        {"userId": str(user.get("_id")), "accountMode": {"$in": ["demo", "live"]}}
-    ).to_list(length=10)
+    user_ids = {str(c.get("userId")) for c in configs if c.get("userId")}
+    users_by_id: dict[str, dict] = {}
+    for uid in user_ids:
+        try:
+            user = await col("users").find_one({"_id": ObjectId(uid)})
+        except Exception:
+            user = None
+        if user:
+            users_by_id[uid] = user
 
     for cfg in configs:
-        bot_run_id = cfg.get("botRunId")
-        account_mode = cfg.get("accountMode") or "demo"
-        if not bot_run_id:
+        uid = str(cfg.get("userId") or "")
+        user = users_by_id.get(uid)
+        if not user or not cfg.get("botRunId"):
             continue
+        admin = is_authorized_user(user)
+        account_mode = cfg.get("accountMode") or "demo"
         try:
             if cfg.get("status") in ("active", "paused", "starting", "error"):
-                key = launch_report_key(str(user.get("_id")), account_mode, str(bot_run_id))
+                if not admin:
+                    continue  # launch announcements are admin-only
+                key = launch_report_key(uid, account_mode, str(cfg.get("botRunId")))
                 exists = await _reports().find_one({"reportKey": key}, {"_id": 1})
                 if not exists:
                     await ensure_launch_report(user, cfg)
                     created += 1
             elif cfg.get("status") == "stopped":
-                key = completion_report_key(str(user.get("_id")), account_mode, str(bot_run_id))
+                key = completion_report_key(uid, account_mode, str(cfg.get("botRunId")))
                 exists = await _reports().find_one({"reportKey": key}, {"_id": 1})
                 if not exists:
-                    reason = await _completion_reason_for_run(str(user.get("_id")), str(bot_run_id))
+                    reason = await _completion_reason_for_run(uid, str(cfg.get("botRunId")))
                     await ensure_completion_report(user, cfg, reason)
                     created += 1
         except Exception as exc:  # noqa: BLE001
@@ -632,7 +655,7 @@ async def report_worker_loop() -> None:
         try:
             await _update_settings()
             if config.telegram_reports_enabled:
-                await ensure_reports_for_authorized_configs()
+                await ensure_reports_for_bot_configs()
                 await process_generation_reports()
                 await process_publication_reports()
         except asyncio.CancelledError:

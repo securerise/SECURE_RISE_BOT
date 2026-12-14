@@ -139,6 +139,8 @@ async def ensure_launch_report(user: dict, cfg: dict) -> Optional[str]:
         "reportType": "launch",
         "userId": user_id,
         "userEmail": user.get("email"),
+        "userName": user.get("name") or user.get("username") or None,
+        "audience": "channel",
         "accountMode": account_mode,
         "botRunId": bot_run_id,
         "status": "pending_generation",
@@ -179,13 +181,13 @@ async def ensure_launch_report(user: dict, cfg: dict) -> Optional[str]:
 
 
 async def ensure_completion_report(user: dict, cfg: dict, reason: str = "manual") -> Optional[str]:
-    """Create the completion report record for a stopped run if authorized.
+    """Create the completion report record for a stopped run.
 
-    Safe to call repeatedly: reportKey is unique and $setOnInsert preserves the
-    first lifecycle state.
+    Every user gets a private completion report for their library; only the
+    authorized admin's reports are eligible for Telegram channel publication.
+    Safe to call repeatedly: reportKey is unique and $setOnInsert preserves
+    the first lifecycle state.
     """
-    if not is_authorized_user(user):
-        return None
     user_id = str(user.get("_id") or "")
     account_mode = cfg.get("accountMode") or "demo"
     bot_run_id = cfg.get("botRunId")
@@ -237,6 +239,8 @@ async def ensure_completion_report(user: dict, cfg: dict, reason: str = "manual"
         "reportType": "completion",
         "userId": user_id,
         "userEmail": user.get("email"),
+        "userName": user.get("name") or user.get("username") or None,
+        "audience": "channel" if is_authorized_user(user) else "user",
         "accountMode": account_mode,
         "botRunId": bot_run_id,
         "status": status,

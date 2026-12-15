@@ -196,6 +196,10 @@ def completion_reason_label(reason: Any) -> str:
         "stop_loss": "Stop Loss Reached",
         "staking_rule": "Risk Rule Reached",
         "superseded_by_new_run": "Superseded By New Run",
+        "session_end": "Session Window Ended",
+        "trade_target": "Trade Target Reached",
+        "subscription_expired": "Subscription Expired",
+        "externally_stopped": "Session Ended",
         "other": "Session Ended",
     }
     return labels.get(text, text.replace("_", " ").title() or "Session Ended")

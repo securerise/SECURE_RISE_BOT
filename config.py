@@ -92,6 +92,12 @@ class Config:
     tg_scheduler_loop_sec: float
     tg_messages_base_url: str
 
+    # Auto bot sessions (per-user morning/afternoon/night schedules, live only)
+    auto_bot_enabled: bool
+    auto_bot_loop_sec: float
+    auto_bot_default_timezone: str
+    auto_bot_cooldown_sec: int
+
 
 config = Config(
     mongodb_uri=_require("MONGODB_URI"),
@@ -155,6 +161,13 @@ config = Config(
         or os.getenv("NEXT_PUBLIC_APP_URL", "").strip()
         or "https://securerise.vercel.app"
     ).rstrip("/"),
+
+    auto_bot_enabled=_bool("AUTO_BOT_ENABLED", True),
+    auto_bot_loop_sec=_float("AUTO_BOT_LOOP_SEC", 15.0),
+    auto_bot_default_timezone=(
+        os.getenv("AUTO_BOT_DEFAULT_TIMEZONE", "UTC").strip() or "UTC"
+    ),
+    auto_bot_cooldown_sec=_int("AUTO_BOT_COOLDOWN_SEC", 300),
 )
 
 DERIV_WS_ENDPOINT = f"wss://ws.derivws.com/websockets/v3?app_id={config.deriv_app_id}"

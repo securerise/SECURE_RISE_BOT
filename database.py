@@ -84,6 +84,10 @@ async def ensure_indexes() -> None:
     await ba.create_index("botRunId")
     await ba.create_index("createdAt", expireAfterSeconds=60 * 60 * 24 * 180)
 
+    ab = db["auto_bot_configs"]
+    await ab.create_index("userId", unique=True)
+    await ab.create_index("enabled")
+
     tr = db["telegram_reports"]
     await tr.create_index("reportKey", unique=True)
     await tr.create_index([("reportType", 1), ("userId", 1), ("createdAt", -1)])

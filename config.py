@@ -98,6 +98,11 @@ class Config:
     auto_bot_default_timezone: str
     auto_bot_cooldown_sec: int
 
+    # Interactive Telegram bot (account/demo controls via long polling)
+    tg_interactive_enabled: bool
+    tg_interactive_poll_timeout: int
+    tg_progress_interval_sec: float
+
 
 config = Config(
     mongodb_uri=_require("MONGODB_URI"),
@@ -168,6 +173,10 @@ config = Config(
         os.getenv("AUTO_BOT_DEFAULT_TIMEZONE", "UTC").strip() or "UTC"
     ),
     auto_bot_cooldown_sec=_int("AUTO_BOT_COOLDOWN_SEC", 300),
+
+    tg_interactive_enabled=_bool("TG_INTERACTIVE_ENABLED", True),
+    tg_interactive_poll_timeout=_int("TG_INTERACTIVE_POLL_TIMEOUT", 25),
+    tg_progress_interval_sec=_float("TG_PROGRESS_INTERVAL_SEC", 5.0),
 )
 
 DERIV_WS_ENDPOINT = f"wss://ws.derivws.com/websockets/v3?app_id={config.deriv_app_id}"

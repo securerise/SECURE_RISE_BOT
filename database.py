@@ -112,6 +112,15 @@ async def ensure_indexes() -> None:
 
     await db["tg_scheduler_settings"].create_index("key", unique=True)
 
+    tgs = db["tg_bot_sessions"]
+    await tgs.create_index("telegramId", unique=True)
+    await tgs.create_index("userId", sparse=True)
+
+    tp = db["tg_trade_progress"]
+    await tp.create_index("key", unique=True)
+    await tp.create_index([("userId", 1), ("accountMode", 1), ("botRunId", 1)])
+    await tp.create_index([("status", 1), ("updatedAt", 1)])
+
     # GridFS bucket collections for report images (bucket: telegram_report_images)
     await db["telegram_report_images.files"].create_index("metadata.reportKey")
     await db["telegram_report_images.files"].create_index("metadata.imageHash")

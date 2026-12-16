@@ -21,6 +21,9 @@ from bot_engine import bot_engine_loop
 from report_engine import report_worker_loop
 from message_scheduler import scheduler_worker_loop
 from auto_bot_engine import auto_bot_engine_loop
+from telegram_interactive import interactive_bot_loop
+from tg_trade_progress import trade_progress_loop
+from user_report_delivery import user_report_delivery_loop
 
 log = get_logger("main")
 
@@ -44,6 +47,10 @@ async def main() -> None:
         asyncio.create_task(scheduler_worker_loop(), name="tg_scheduler"),
         asyncio.create_task(auto_bot_engine_loop(), name="auto_bot"),
     ]
+    if config.tg_interactive_enabled:
+        tasks.append(asyncio.create_task(interactive_bot_loop(), name="tg_interactive"))
+    tasks.append(asyncio.create_task(user_report_delivery_loop(), name="user_report_delivery"))
+    tasks.append(asyncio.create_task(trade_progress_loop(), name="tg_trade_progress"))
 
     # Initial instrument discovery once connected
     async def bootstrap_instruments():

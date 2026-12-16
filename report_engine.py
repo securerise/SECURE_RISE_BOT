@@ -231,10 +231,22 @@ async def _completion_metrics(report: dict, user: dict) -> dict[str, Any]:
     launch_session = launch_payload.get("session") if isinstance((launch_payload or {}).get("session"), dict) else {}
     launch_config = launch_payload.get("config") if isinstance((launch_payload or {}).get("config"), dict) else {}
 
+    ending_balance = user.get(balance_field(account_mode))
     starting_balance = session.get("startingBalance")
     if starting_balance is None:
         starting_balance = launch_session.get("startingBalance")
-    ending_balance = user.get(balance_field(account_mode))
+    if starting_balance is None and ending_balance is not None:
+        # Non-admin users do not get a launch report, so derive the run's
+        # starting balance from the ending balance and settled/open P/L.
+        open_staked = Decimal("0")
+        open_txs = await col("bot_transactions").find(
+            _open_contract_filter(report), {"stake": 1, "stakeDecimal": 1}
+        ).to_list(length=None)
+        for tx in open_txs:
+            stake = tx.get("stake") or tx.get("stakeDecimal")
+            if stake is not None:
+                open_staked += Decimal(str(stake))
+        starting_balance = float(Decimal(str(ending_balance)) - net + open_staked)
     completed_at = latest_settled or session.get("completedAt") or report.get("sessionCompletedAt") or _now()
     started_at = session.get("startedAt") or report.get("sessionStartedAt") or launch_session.get("startedAt")
     duration_seconds = session.get("durationSeconds")
